@@ -24,7 +24,32 @@ Requirements: PHP 8.1 or later, WordPress 6.4 or later, MySQL 5.7+ or MariaDB 10
 
 **Without Composer.** Nothing to do: the plugin loads its own classes through `autoload.php`. To use the classes outside the plugin, `require 'path/to/gen-queue/autoload.php';`.
 
-**With Composer.** `composer require indianopinion/gen-queue` (type `wordpress-plugin`, so installers place it in your plugins folder). It has no runtime dependencies.
+**With Composer.** The package is not on Packagist yet (the listing is pending), so tell Composer where it lives first, then require it (type `wordpress-plugin`, so installers place it in your plugins folder):
+
+```sh
+composer config repositories.gen-queue '{"type": "vcs", "url": "https://github.com/IndianOpinion/gen-queue", "no-api": true}'
+composer require indianopinion/gen-queue
+```
+
+That leaves this in your `composer.json`:
+
+```json
+{
+    "repositories": [
+        {
+            "name": "gen-queue",
+            "type": "vcs",
+            "url": "https://github.com/IndianOpinion/gen-queue",
+            "no-api": true
+        }
+    ],
+    "require": {
+        "indianopinion/gen-queue": "^0.1.0"
+    }
+}
+```
+
+`"no-api": true` makes Composer read the repository with git instead of the GitHub API. Without it, an anonymous install fails once the API's limit of 60 requests an hour is used up, which happens quickly on shared machines and CI runners. With it, no GitHub token is needed. It has no runtime dependencies, so no other entry is needed. When the Packagist listing is live, the plain `composer require indianopinion/gen-queue` will work and the `repositories` entry can go.
 
 ## Quick start
 
