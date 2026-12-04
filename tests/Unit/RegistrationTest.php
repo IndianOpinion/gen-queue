@@ -16,7 +16,7 @@ final class RegistrationTest extends TestCase
     {
         $plugin = Plugin::boot(new MemoryStore());
         add_action('gen_queue_register_types', static function (): void {
-            gen_queue_register_type('demo.inside', static fn (): null => null);
+            gen_queue_register_type('demo.inside', static fn (): ?array => null);
         });
         $plugin->openRegistration();
         $this->assertTrue($plugin->registry->has('demo.inside'));
@@ -28,7 +28,7 @@ final class RegistrationTest extends TestCase
     {
         $plugin = Plugin::boot(new MemoryStore());
         $this->expectException(RegistrationException::class);
-        $plugin->registry->register('demo.early', static fn (): null => null);
+        $plugin->registry->register('demo.early', static fn (): ?array => null);
     }
 
     /** Test 1, case 1. */
@@ -36,7 +36,7 @@ final class RegistrationTest extends TestCase
     {
         $plugin = Plugin::boot(new MemoryStore());
         $plugin->openRegistration();
-        $plugin->registry->register('demo.late', static fn (): null => null);
+        $plugin->registry->register('demo.late', static fn (): ?array => null);
         $this->assertTrue($plugin->registry->has('demo.late'));
         $this->assertSame(1, $this->logged('"demo.late" was registered after'));
     }
