@@ -310,7 +310,7 @@ final class RunnerTest extends TestCase
     public function testArrayAndNullReturnsAreSuccess(): void
     {
         $this->type('demo.array', static fn (): array => ['a' => 1]);
-        $this->type('demo.null', static fn (): null => null);
+        $this->type('demo.null', static fn (): ?array => null);
         $a = gen_queue_enqueue('demo.array', []);
         $b = gen_queue_enqueue('demo.null', []);
         $this->drain();
