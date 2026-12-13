@@ -13,6 +13,11 @@ Ideas under consideration, not promises:
 
 ### Fixed
 
+- WP-CLI: a user named with `--user` now needs the `gen_queue_capability`
+  capability (default `manage_options`) for every `wp gen-queue` subcommand,
+  as on the status page. Before, `--user=subscriber` could set the cap,
+  switch the queue, cancel, retry, purge and change settings. WP-CLI without
+  `--user` is still trusted like the shell (#17).
 - README: the Composer install now works while the Packagist listing is
   pending. It adds the GitHub repository as a `vcs` source with
   `"no-api": true`, so no GitHub token is needed, and gives the steps that

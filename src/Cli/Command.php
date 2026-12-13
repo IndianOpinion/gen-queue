@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace IndianOpinion\GenQueue\Cli;
 
 use IndianOpinion\GenQueue\GenQueueException;
+use IndianOpinion\GenQueue\Admin\StatusPage;
 use IndianOpinion\GenQueue\Job;
 use IndianOpinion\GenQueue\Money;
 use IndianOpinion\GenQueue\Plugin;
@@ -12,6 +13,11 @@ use IndianOpinion\GenQueue\RunSummary;
 
 /**
  * Run, inspect and steer the generation queue.
+ *
+ * Who may run it: WP-CLI without `--user` is trusted like the shell it runs
+ * in. With `--user` (or a `user` in wp-cli.yml), that user needs the
+ * capability the status page needs (`gen_queue_capability`, default
+ * `manage_options`) for every subcommand, as on the admin screen.
  *
  * Exit codes: 0 on success (including a run that stopped because the queue
  * was empty or every job was waiting), 1 on error, 3 when a run stopped
@@ -63,6 +69,7 @@ final class Command
      */
     public function run(array $args, array $assoc): void
     {
+        $this->authorize();
         $opts = ['time' => (int) ($assoc['time'] ?? 300)];
         if (isset($assoc['max'])) {
             $opts['max'] = (int) $assoc['max'];
@@ -133,6 +140,7 @@ final class Command
      */
     public function status(array $args, array $assoc): void
     {
+        $this->authorize();
         $snapshot = $this->plugin->status->snapshot();
         if (($assoc['format'] ?? 'table') === 'json') {
             $this->io->line((string) json_encode($snapshot, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
@@ -177,6 +185,7 @@ final class Command
      */
     public function list(array $args, array $assoc): void
     {
+        $this->authorize();
         $filter = [];
         foreach (['status', 'type'] as $key) {
             if (isset($assoc[$key])) {
@@ -205,6 +214,7 @@ final class Command
      */
     public function show(array $args, array $assoc): void
     {
+        $this->authorize();
         $job = $this->plugin->queue->get((int) ($args[0] ?? 0));
         if ($job === null) {
             $this->io->error('No such job.');
@@ -238,6 +248,7 @@ final class Command
      */
     public function enqueue(array $args, array $assoc): void
     {
+        $this->authorize();
         $payload = json_decode((string) ($assoc['payload'] ?? ''), true);
         if (!is_array($payload)) {
             $this->io->error('--payload must be a JSON object or array.');
@@ -268,6 +279,7 @@ final class Command
      */
     public function cancel(array $args, array $assoc): void
     {
+        $this->authorize();
         if (isset($assoc['type'])) {
             $n = $this->plugin->queue->cancelWhere(['type' => (string) $assoc['type']]);
             $this->io->success(sprintf('%d job(s) cancelled or asked to cancel.', $n));
@@ -295,6 +307,7 @@ final class Command
      */
     public function retry(array $args, array $assoc): void
     {
+        $this->authorize();
         $ids = array_map('intval', $args);
         if (!empty($assoc['failed'])) {
             $filter = ['status' => 'failed'];
@@ -330,6 +343,7 @@ final class Command
      */
     public function pause(array $args, array $assoc): void
     {
+        $this->authorize();
         try {
             $this->plugin->queue->pause($args[0] ?? null);
         } catch (\InvalidArgumentException $e) {
@@ -348,6 +362,7 @@ final class Command
      */
     public function resume(array $args, array $assoc): void
     {
+        $this->authorize();
         try {
             $this->plugin->queue->resume($args[0] ?? null);
         } catch (\InvalidArgumentException $e) {
@@ -371,6 +386,7 @@ final class Command
      */
     public function cap(array $args, array $assoc): void
     {
+        $this->authorize();
         if (isset($assoc['currency'])) {
             $this->plugin->controls->setCurrency((string) $assoc['currency']);
         }
@@ -406,6 +422,7 @@ final class Command
      */
     public function purge(array $args, array $assoc): void
     {
+        $this->authorize();
         $days = (int) ($assoc['older-than'] ?? $this->plugin->controls->retentionDays());
         $dry = !empty($assoc['dry-run']);
         $n = $this->plugin->housekeeping->purge($days, $dry);
@@ -423,6 +440,7 @@ final class Command
      */
     public function stats(array $args, array $assoc): void
     {
+        $this->authorize();
         $rows = $this->plugin->status->stats((int) ($assoc['days'] ?? 7));
         $this->io->items((string) ($assoc['format'] ?? 'table'), $rows, ['day', 'type', 'attempts', 'succeeded', 'failed', 'cost']);
     }
@@ -438,6 +456,7 @@ final class Command
      */
     public function settings(array $args, array $assoc): void
     {
+        $this->authorize();
         $values = array_diff_key($assoc, ['format' => true]);
         if ($values !== []) {
             try {
@@ -451,5 +470,16 @@ final class Command
             $rows[] = ['setting' => $key, 'value' => $value];
         }
         $this->io->items((string) ($assoc['format'] ?? 'table'), $rows, ['setting', 'value']);
+    }
+
+    /**
+     * Refuses a named user without the configured capability. No user
+     * (id 0) is the shell itself and is trusted.
+     */
+    private function authorize(): void
+    {
+        if (get_current_user_id() > 0 && !current_user_can(StatusPage::capability())) {
+            $this->io->error(sprintf('The user given with --user lacks the "%s" capability gen-queue requires. Nothing was changed.', StatusPage::capability()));
+        }
     }
 }
