@@ -13,6 +13,9 @@ Ideas under consideration, not promises:
 
 ### Fixed
 
+- Multisite: network deactivation now clears the `gen_queue_tick` event on
+  every site, not only on the main site, so no site keeps firing a tick with
+  no plugin to answer it (#15).
 - README: the Composer install now works while the Packagist listing is
   pending. It adds the GitHub repository as a `vcs` source with
   `"no-api": true`, so no GitHub token is needed, and gives the steps that
