@@ -13,6 +13,11 @@ Ideas under consideration, not promises:
 
 ### Fixed
 
+- Multisite: deleting a site now drops its `gen_queue_jobs`,
+  `gen_queue_attempts` and `gen_queue_locks` tables, through core's
+  `wpmu_drop_tables` filter. Before, they stayed for good with their
+  payloads, and uninstall could not reach them because the deleted site is
+  no longer listed (#18).
 - README: the Composer install now works while the Packagist listing is
   pending. It adds the GitHub repository as a `vcs` source with
   `"no-api": true`, so no GitHub token is needed, and gives the steps that
