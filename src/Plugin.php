@@ -79,6 +79,7 @@ final class Plugin
         add_action('init', [$this, 'openRegistration'], 20);
         add_action('init', [$this, 'ensureScheduled'], 30);
         add_filter('cron_schedules', [self::class, 'schedules']);
+        add_filter('wpmu_drop_tables', [self::class, 'dropTablesWithSite'], 10, 2);
         add_action(self::TICK_HOOK, [$this, 'tick']);
         add_filter('gen_queue_enqueue_job', [$this, 'softEnqueue'], 10, 4);
         add_filter('wp_privacy_personal_data_exporters', [new Privacy($this->store), 'registerExporter']);
@@ -97,6 +98,30 @@ final class Plugin
         if (defined('WP_CLI') && constant('WP_CLI') && class_exists('\WP_CLI')) {
             \WP_CLI::add_command('gen-queue', new Command($this));
         }
+    }
+
+    /**
+     * Multisite: core drops the tables in this list when a site is deleted,
+     * so the site's queue tables go with it. After deletion the site is no
+     * longer in get_sites(), so uninstall could never reach them.
+     *
+     * @param mixed $tables Table names core will drop.
+     * @param mixed $siteId The site being deleted.
+     * @return mixed
+     */
+    public static function dropTablesWithSite(mixed $tables, mixed $siteId = 0): mixed
+    {
+        global $wpdb;
+        if (!is_array($tables) || !is_numeric($siteId) || (int) $siteId < 1) {
+            return $tables;
+        }
+        $prefix = $wpdb->get_blog_prefix((int) $siteId);
+        foreach (WpdbStore::TABLE_SUFFIXES as $suffix) {
+            if (!in_array($prefix . $suffix, $tables, true)) {
+                $tables[] = $prefix . $suffix;
+            }
+        }
+        return $tables;
     }
 
     /** As a must-use plugin there is no activation, so install on first load. */

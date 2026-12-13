@@ -180,6 +180,7 @@ The full contract is in [docs/PRD.md](docs/PRD.md), section 5.
 
 - No REST API in 0.1.0. Use `wp gen-queue status --format=json` for monitoring.
 - One queue and one cap per site. On multisite each site has its own tables and its own cap; there is no network-wide cap.
+- Deleting a site drops its three queue tables with the site's own tables (through core's `wpmu_drop_tables` filter). The filter runs only when the plugin is loaded in the request that deletes the site, which is always true when it is network-activated; with per-site activation, a site deleted from a request where the plugin is not active keeps its tables.
 - Order is first in, first out within a priority. There is no newest-first order; give new work a higher priority instead.
 - PHP cannot stop a handler that runs past its timeout. Its lease expires and another runner may retry the job; the first run's late result is discarded.
 - The queue never fails over between models on its own. A handler that wants a fallback asks `gen_queue_resource_cooling()` and reports the key it used with `$ctx->useResource()`.

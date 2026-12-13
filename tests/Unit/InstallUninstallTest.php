@@ -88,4 +88,25 @@ final class InstallUninstallTest extends TestCase
         $this->assertTrue(has_action('admin_notices'));
         $this->assertTrue(has_filter('wp_privacy_personal_data_exporters'));
     }
+
+    public function testDeletingASiteDropsItsQueueTablesAndNoOtherSitesTables(): void
+    {
+        $previous = $GLOBALS['wpdb'] ?? null;
+        $GLOBALS['wpdb'] = new class () {
+            public function get_blog_prefix(int $id): string // phpcs:ignore PSR1.Methods.CamelCapsMethodName.NotCamelCaps
+            {
+                return $id === 1 ? 'wp_' : 'wp_' . $id . '_';
+            }
+        };
+        try {
+            $this->plugin->hook(__FILE__);
+            $tables = apply_filters('wpmu_drop_tables', ['wp_3_posts'], 3);
+            $this->assertSame(['wp_3_posts', 'wp_3_gen_queue_jobs', 'wp_3_gen_queue_attempts', 'wp_3_gen_queue_locks'], $tables);
+            $this->assertSame($tables, apply_filters('wpmu_drop_tables', $tables, 3), 'no duplicates');
+            $this->assertSame('x', Plugin::dropTablesWithSite('x', 3));
+            $this->assertSame([], Plugin::dropTablesWithSite([], 0));
+        } finally {
+            $GLOBALS['wpdb'] = $previous;
+        }
+    }
 }

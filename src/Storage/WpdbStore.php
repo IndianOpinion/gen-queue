@@ -20,15 +20,18 @@ final class WpdbStore implements Store
         'cancel_requested', 'created_by', 'input_units', 'output_units', 'metered', 'duration_ms',
     ];
 
+    /** Table names without the site prefix. */
+    public const TABLE_SUFFIXES = ['jobs' => 'gen_queue_jobs', 'attempts' => 'gen_queue_attempts', 'locks' => 'gen_queue_locks'];
+
     private string $jobs;
     private string $attempts;
     private string $locks;
 
     public function __construct(private readonly \wpdb $db)
     {
-        $this->jobs = $db->prefix . 'gen_queue_jobs';
-        $this->attempts = $db->prefix . 'gen_queue_attempts';
-        $this->locks = $db->prefix . 'gen_queue_locks';
+        $this->jobs = $db->prefix . self::TABLE_SUFFIXES['jobs'];
+        $this->attempts = $db->prefix . self::TABLE_SUFFIXES['attempts'];
+        $this->locks = $db->prefix . self::TABLE_SUFFIXES['locks'];
     }
 
     /** @return array{jobs: string, attempts: string, locks: string} */
