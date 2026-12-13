@@ -519,7 +519,7 @@ final class WpdbStore implements Store
 
     public function jobsByCreator(int $userId, int $limit, int $offset): array
     {
-        return $this->rows("SELECT id, type, status, created_at, finished_at FROM {$this->jobs} WHERE created_by = %d ORDER BY id LIMIT %d OFFSET %d", [$userId, $limit, $offset]);
+        return $this->rows("SELECT id, type, status, payload, result, created_at, finished_at FROM {$this->jobs} WHERE created_by = %d ORDER BY id LIMIT %d OFFSET %d", [$userId, $limit, $offset]);
     }
 
     public function eraseCreator(int $userId): int

@@ -24,7 +24,7 @@ refer to the PRD.
 | `src/Status.php` | One snapshot for the status page, the notices and `wp gen-queue status` (section 11). |
 | `src/Admin/StatusPage.php`, `src/Admin/Notices.php` | Tools > Generation queue and the admin notices (sections 8 and 11). |
 | `src/Cli/Command.php` | `wp gen-queue ...` (section 5.7), with an `Io` interface so it is testable. |
-| `src/Privacy.php` | Personal data exporter and eraser for `created_by` (section 8). |
+| `src/Privacy.php` | Personal data exporter and eraser for `created_by`, payload and result, and the `deleted_user` hand-over (section 8). |
 | `src/Storage/Store.php` | The storage interface. Every database read and write goes through it. |
 | `src/Storage/WpdbStore.php` | The `$wpdb` implementation: prepared SQL, UTC datetimes, direct option reads and writes. |
 | `src/Money.php`, `src/Payload.php`, `src/Days.php`, `src/Redactor.php`, `src/Validate.php`, `src/Log.php` | Small helpers. |

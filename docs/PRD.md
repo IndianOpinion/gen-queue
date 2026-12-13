@@ -648,9 +648,14 @@ Constants override options.
   looks like a bearer token or key (`Bearer \S+`, `key=\S+`) before storage.
 - All SQL through `$wpdb->prepare()`. Type names, keys and statuses are
   validated against fixed patterns before use.
-- Personal data: `created_by` is a user id. A personal data eraser sets it to
-  0 for the user; an exporter lists the jobs that user created (id, type,
-  status, dates; payload omitted).
+- Personal data: `created_by` is a user id, and the caller's payload and the
+  handler's result may hold personal data. The exporter lists the jobs that
+  user created (id, type, status, dates, payload, result). The eraser empties
+  the payload and result of that user's finished jobs and sets `created_by`
+  to 0; queued and running jobs are kept unchanged and reported as retained
+  with a message, because their handler still needs the payload. Deleting a
+  user moves that user's jobs to the user chosen to receive the content, or
+  to 0.
 
 ## 9. Performance budget
 

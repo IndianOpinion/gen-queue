@@ -13,6 +13,11 @@ Ideas under consideration, not promises:
 
 ### Fixed
 
+- Privacy: the personal data exporter now includes each job's payload and
+  result, and the eraser empties the payload and result of the user's
+  finished jobs as well as clearing `created_by`. Queued and running jobs
+  are kept and reported as retained with a message. Deleting a user moves
+  their jobs to the user chosen to receive the content, or to 0 (#16).
 - README: the Composer install now works while the Packagist listing is
   pending. It adds the GitHub repository as a `vcs` source with
   `"no-api": true`, so no GitHub token is needed, and gives the steps that
