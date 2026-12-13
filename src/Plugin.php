@@ -83,6 +83,7 @@ final class Plugin
         add_filter('gen_queue_enqueue_job', [$this, 'softEnqueue'], 10, 4);
         add_filter('wp_privacy_personal_data_exporters', [new Privacy($this->store), 'registerExporter']);
         add_filter('wp_privacy_personal_data_erasers', [new Privacy($this->store), 'registerEraser']);
+        add_action('deleted_user', [new Privacy($this->store), 'onDeletedUser'], 10, 2);
 
         if (function_exists('register_activation_hook')) {
             register_activation_hook($file, [self::class, 'activate']);

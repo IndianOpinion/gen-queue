@@ -250,13 +250,73 @@ final class EdgeCasesTest extends TestCase
         $privacy = new \IndianOpinion\GenQueue\Privacy($this->store);
         $export = $privacy->export('ed@example.test');
         $this->assertCount(1, $export['data']);
-        $this->assertStringNotContainsString('payload text', (string) json_encode($export));
+        // The payload is the caller's data and may be personal: it is exported.
+        $this->assertStringContainsString('payload text', (string) json_encode($export));
         $this->assertSame('gen-queue-job-' . $id, $export['data'][0]['item_id']);
+        // A queued job keeps its payload (its handler needs it) and is reported as retained.
+        $erase = $privacy->erase('ed@example.test');
+        $this->assertFalse($erase['items_removed']);
+        $this->assertTrue($erase['items_retained']);
+        $this->assertStringContainsString('1 queued or running', $erase['messages'][0]);
+        $this->assertSame(7, $this->row($id)['created_by']);
+        // Once it has finished, erasing again empties payload and result.
+        gen_queue_cancel($id);
         $erase = $privacy->erase('ed@example.test');
         $this->assertTrue($erase['items_removed']);
+        $this->assertFalse($erase['items_retained']);
         $this->assertSame(0, $this->row($id)['created_by']);
+        $this->assertStringNotContainsString('payload text', (string) json_encode($this->row($id)));
+        $this->assertNull($this->row($id)['result']);
         $this->assertSame([], $privacy->export('nobody@example.test')['data']);
         $this->assertArrayHasKey('gen-queue', $privacy->registerExporter([]));
         $this->assertArrayHasKey('gen-queue', $privacy->registerEraser([]));
+    }
+
+    public function testEraserScrubsFinishedJobsAcrossPagesAndKeepsOtherUsersJobs(): void
+    {
+        $this->setCap('5');
+        $this->type('demo.task', static fn (): array => ['echo' => 'result text']);
+        WpState::$usersByEmail['ed@example.test'] = (object) ['ID' => 7];
+        WpState::$userId = 7;
+        $mine = [];
+        for ($i = 0; $i < 230; $i++) {
+            $mine[] = gen_queue_enqueue('demo.task', ['secret' => 'payload ' . $i]);
+        }
+        WpState::$userId = 8;
+        $theirs = gen_queue_enqueue('demo.task', ['secret' => 'other user']);
+        $this->drain();
+        $this->assertSame('result text', json_decode((string) $this->row($mine[0])['result'], true)['echo'] ?? null);
+
+        $erase = (new \IndianOpinion\GenQueue\Privacy($this->store))->erase('ed@example.test');
+        $this->assertTrue($erase['done']);
+        $this->assertTrue($erase['items_removed']);
+        foreach ($mine as $id) {
+            $row = $this->row($id);
+            $this->assertSame(0, $row['created_by']);
+            $this->assertSame('[]', $row['payload']);
+            $this->assertNull($row['result']);
+        }
+        $this->assertSame(8, $this->row($theirs)['created_by']);
+        $this->assertStringContainsString('other user', (string) $this->row($theirs)['payload']);
+    }
+
+    public function testDeletingAUserMovesTheirJobsToTheReassignedUserOrToNobody(): void
+    {
+        $this->type('demo.task');
+        $this->plugin->hook(__FILE__);
+        WpState::$userId = 6;
+        $six = gen_queue_enqueue('demo.task', ['n' => 6]);
+        WpState::$userId = 7;
+        $seven = gen_queue_enqueue('demo.task', ['n' => 7]);
+        WpState::$userId = 9;
+        $nine = gen_queue_enqueue('demo.task', ['n' => 9]);
+
+        do_action('deleted_user', 6, 2);
+        do_action('deleted_user', 7, null);
+        $this->assertSame(2, $this->row($six)['created_by']);
+        $this->assertSame(0, $this->row($seven)['created_by']);
+        $this->assertSame(9, $this->row($nine)['created_by']);
+        // Deletion is not erasure: payloads stay.
+        $this->assertStringContainsString('"n":7', (string) $this->row($seven)['payload']);
     }
 }
