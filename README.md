@@ -172,7 +172,7 @@ Actions: `gen_queue_loaded`, `gen_queue_register_types`, `gen_queue_enqueued`, `
 
 Filters: `gen_queue_enqueue_job` (soft enqueue), `gen_queue_spend_today`, `gen_queue_daily_cap`, `gen_queue_can_run`, `gen_queue_backoff_delay`, `gen_queue_payload_max_bytes`, `gen_queue_tick_seconds`, `gen_queue_retention_days`, `gen_queue_capability`, `gen_queue_show_payload`.
 
-WP-CLI: `wp gen-queue run|status|list|show|enqueue|cancel|retry|pause|resume|cap|purge|stats|settings`. `run` exits 0 on `empty`, `waiting` and `max`, 3 on `disabled`, 4 on `capped`, 1 on error.
+WP-CLI: `wp gen-queue run|status|list|show|enqueue|cancel|retry|pause|resume|cap|purge|stats|settings`. `run` exits 0 on `empty`, `waiting` and `max`, 3 on `disabled`, 4 on `capped`, 1 on error. WP-CLI without `--user` is trusted like the shell it runs in; with `--user`, that user needs the `gen_queue_capability` capability (default `manage_options`) for every subcommand, as on the status page.
 
 The full contract is in [docs/PRD.md](docs/PRD.md), section 5.
 
