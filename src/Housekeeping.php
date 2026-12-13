@@ -182,7 +182,11 @@ final class Housekeeping
      */
     public function purge(int $olderThanDays, bool $dryRun): int
     {
-        $before = $this->store->now() - max(0, $olderThanDays) * 86400;
+        // A negative age must never widen the purge to everything.
+        if ($olderThanDays < 0) {
+            throw new \InvalidArgumentException('Purge needs an age of 0 days or more.');
+        }
+        $before = $this->store->now() - $olderThanDays * 86400;
         if ($dryRun) {
             return $this->store->countTerminalBefore($before);
         }

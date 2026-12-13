@@ -13,6 +13,15 @@ Ideas under consideration, not promises:
 
 ### Fixed
 
+- WP-CLI `purge`: `--older-than` must be a whole number of days, so `abc` or
+  `-1` is an error instead of purging every finished job, and `purge`
+  without `--older-than` is refused while `retention_days` is 0 (keep
+  everything). `cancel` and `retry` warn about ids with no job and fail when
+  none exists; `pause` and `resume` warn when no handler is registered for
+  the type (#13).
+- WP-CLI: every subcommand now has an `## OPTIONS` block, so WP-CLI builds
+  its synopsis. `wp gen-queue show <id>` accepts its argument, and misspelt
+  flags such as `--dryrun` are refused instead of dropped (#11, #13).
 - README: the Composer install now works while the Packagist listing is
   pending. It adds the GitHub repository as a `vcs` source with
   `"no-api": true`, so no GitHub token is needed, and gives the steps that
