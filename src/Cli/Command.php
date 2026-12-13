@@ -125,6 +125,8 @@ final class Command
     /**
      * Show the switch, cap, spend, counts, cooling keys and holds.
      *
+     * ## OPTIONS
+     *
      * [--format=<format>]
      * : table or json. Default table.
      *
@@ -167,10 +169,19 @@ final class Command
     /**
      * List jobs.
      *
+     * ## OPTIONS
+     *
      * [--status=<status>]
+     * : Only jobs with this status (queued, running, succeeded, failed, cancelled, expired).
+     *
      * [--type=<type>]
+     * : Only jobs of this type.
+     *
      * [--limit=<n>]
+     * : How many jobs, 1 to 1000. Default 50.
+     *
      * [--format=<format>]
+     * : table, json, csv or yaml. Default table.
      *
      * @param list<string> $args
      * @param array<string, mixed> $assoc
@@ -195,7 +206,10 @@ final class Command
     /**
      * Show one job with its attempts.
      *
+     * ## OPTIONS
+     *
      * <id>
+     * : The job id.
      *
      * [--payload]
      * : Print the payload and result too.
@@ -228,10 +242,19 @@ final class Command
     /**
      * Enqueue a job, for testing and backfills.
      *
+     * ## OPTIONS
+     *
      * <type>
+     * : A registered job type.
+     *
      * --payload=<json>
+     * : The payload, a JSON object or array.
+     *
      * [--key=<idempotency-key>]
+     * : An idempotency key; a second enqueue with the same type and key returns the first job.
+     *
      * [--priority=<n>]
+     * : Higher runs first.
      *
      * @param list<string> $args
      * @param array<string, mixed> $assoc
@@ -260,8 +283,13 @@ final class Command
     /**
      * Cancel jobs by id or by type.
      *
+     * ## OPTIONS
+     *
      * [<id>...]
+     * : One or more job ids.
+     *
      * [--type=<type>]
+     * : Cancel every queued or running job of this type.
      *
      * @param list<string> $args
      * @param array<string, mixed> $assoc
@@ -276,26 +304,34 @@ final class Command
         if ($args === []) {
             $this->io->error('Give job ids or --type.');
         }
+        $ids = $this->existingIds($args);
         $n = 0;
-        foreach ($args as $id) {
-            $n += $this->plugin->queue->cancel((int) $id) ? 1 : 0;
+        foreach ($ids as $id) {
+            $n += $this->plugin->queue->cancel($id) ? 1 : 0;
         }
-        $this->io->success(sprintf('%d of %d job(s) cancelled or asked to cancel.', $n, count($args)));
+        $this->io->success(sprintf('%d of %d job(s) cancelled or asked to cancel.', $n, count($ids)));
     }
 
     /**
      * Retry failed, cancelled or expired jobs.
      *
+     * ## OPTIONS
+     *
      * [<id>...]
+     * : One or more job ids.
+     *
      * [--failed]
+     * : Retry every failed job.
+     *
      * [--type=<type>]
+     * : With --failed, only jobs of this type.
      *
      * @param list<string> $args
      * @param array<string, mixed> $assoc
      */
     public function retry(array $args, array $assoc): void
     {
-        $ids = array_map('intval', $args);
+        $ids = $args === [] ? [] : $this->existingIds($args);
         if (!empty($assoc['failed'])) {
             $filter = ['status' => 'failed'];
             if (isset($assoc['type'])) {
@@ -323,7 +359,10 @@ final class Command
     /**
      * Switch the queue off, or pause one type.
      *
+     * ## OPTIONS
+     *
      * [<type>]
+     * : The job type to pause. Without it the whole queue is switched off.
      *
      * @param list<string> $args
      * @param array<string, mixed> $assoc
@@ -335,13 +374,17 @@ final class Command
         } catch (\InvalidArgumentException $e) {
             $this->io->error($e->getMessage());
         }
+        $this->warnUnregistered($args[0] ?? null);
         $this->io->success(isset($args[0]) ? sprintf('Type %s paused.', $args[0]) : 'Queue switched off. Running jobs finish their current attempt.');
     }
 
     /**
      * Switch the queue on, or resume one type.
      *
+     * ## OPTIONS
+     *
      * [<type>]
+     * : The job type to resume. Without it the whole queue is switched on.
      *
      * @param list<string> $args
      * @param array<string, mixed> $assoc
@@ -353,6 +396,7 @@ final class Command
         } catch (\InvalidArgumentException $e) {
             $this->io->error($e->getMessage());
         }
+        $this->warnUnregistered($args[0] ?? null);
         if (!isset($args[0]) && $this->plugin->controls->disabledByConstant()) {
             $this->io->warning('GEN_QUEUE_DISABLED is defined, so the queue stays off.');
         }
@@ -362,9 +406,16 @@ final class Command
     /**
      * Set or unset the daily cap. With no cap set, nothing runs.
      *
+     * ## OPTIONS
+     *
      * [<amount>]
+     * : The cap for one day, in the site's currency. Without it the current cap is printed.
+     *
      * [--unset]
+     * : Remove the cap, so nothing runs.
+     *
      * [--currency=<label>]
+     * : The currency label shown next to amounts.
      *
      * @param list<string> $args
      * @param array<string, mixed> $assoc
@@ -398,15 +449,31 @@ final class Command
     /**
      * Purge terminal jobs older than the retention period.
      *
+     * ## OPTIONS
+     *
      * [--older-than=<days>]
+     * : A whole number of days; 0 purges every finished job. Default: the retention_days setting, which must not be 0.
+     *
      * [--dry-run]
+     * : Count the jobs that would be purged; delete nothing.
      *
      * @param list<string> $args
      * @param array<string, mixed> $assoc
      */
     public function purge(array $args, array $assoc): void
     {
-        $days = (int) ($assoc['older-than'] ?? $this->plugin->controls->retentionDays());
+        if (isset($assoc['older-than'])) {
+            $raw = (string) $assoc['older-than'];
+            if (preg_match('/^[0-9]{1,5}$/', $raw) !== 1) {
+                $this->io->error('--older-than must be a whole number of days (0 purges every finished job).');
+            }
+            $days = (int) $raw;
+        } else {
+            $days = $this->plugin->controls->retentionDays();
+            if ($days < 1) {
+                $this->io->error('retention_days is 0, which keeps every job. Give --older-than=<days> to purge.');
+            }
+        }
         $dry = !empty($assoc['dry-run']);
         $n = $this->plugin->housekeeping->purge($days, $dry);
         $this->io->success(sprintf($dry ? '%d job(s) would be purged.' : '%d job(s) purged.', $n));
@@ -415,8 +482,13 @@ final class Command
     /**
      * Attempts, successes, failures and cost per day and type.
      *
+     * ## OPTIONS
+     *
      * [--days=<n>]
+     * : How many days back. Default 7.
+     *
      * [--format=<format>]
+     * : table, json, csv or yaml. Default table.
      *
      * @param list<string> $args
      * @param array<string, mixed> $assoc
@@ -431,7 +503,13 @@ final class Command
      * Show or change settings: max_workers, tick_seconds, retention_days,
      * cooldown_threshold, cooldown_seconds, account_hold.
      *
-     * [--<setting>=<value>]
+     * ## OPTIONS
+     *
+     * [--<field>=<value>]
+     * : A setting and its new value. Unknown settings are refused.
+     *
+     * [--format=<format>]
+     * : table or json. Default table.
      *
      * @param list<string> $args
      * @param array<string, mixed> $assoc
@@ -451,5 +529,40 @@ final class Command
             $rows[] = ['setting' => $key, 'value' => $value];
         }
         $this->io->items((string) ($assoc['format'] ?? 'table'), $rows, ['setting', 'value']);
+    }
+
+    /**
+     * The ids that name an existing job. A malformed id is an error; an id
+     * with no job is a warning, and an error when no id names a job, so a
+     * typo never ends in a silent success.
+     *
+     * @param list<string> $args
+     * @return list<int>
+     */
+    private function existingIds(array $args): array
+    {
+        $ids = [];
+        foreach ($args as $arg) {
+            if (preg_match('/^[1-9][0-9]*$/', $arg) !== 1) {
+                $this->io->error(sprintf('"%s" is not a job id.', $arg));
+            }
+            if ($this->plugin->queue->get((int) $arg) === null) {
+                $this->io->warning(sprintf('No job %s.', $arg));
+                continue;
+            }
+            $ids[] = (int) $arg;
+        }
+        if ($ids === []) {
+            $this->io->error('None of the given ids is a job.');
+        }
+        return $ids;
+    }
+
+    /** Pausing a type before it registers is allowed (it may register later), but say so. */
+    private function warnUnregistered(?string $type): void
+    {
+        if ($type !== null && !$this->plugin->registry->has($type)) {
+            $this->io->warning(sprintf('No handler is registered for type %s. The setting is stored and applies once a plugin registers it; check the spelling.', $type));
+        }
     }
 }
