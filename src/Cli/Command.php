@@ -90,10 +90,13 @@ final class Command
      * The run loop behind `run`. With $untilEmpty it repeats while the stop
      * reason is busy or time, so busy is never mistaken for empty.
      *
+     * Private on purpose: WP-CLI registers every public instance method of
+     * this class as a subcommand.
+     *
      * @param array{time?: int, max?: int, type?: string} $opts
      * @return non-empty-list<RunSummary>
      */
-    public function drain(array $opts, bool $untilEmpty): array
+    private function drain(array $opts, bool $untilEmpty): array
     {
         $summaries = [];
         $done = 0;
