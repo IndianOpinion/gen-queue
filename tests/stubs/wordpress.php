@@ -206,6 +206,30 @@ function wp_clear_scheduled_hook(string $hook): int
     return $had;
 }
 
+function is_multisite(): bool
+{
+    return WpState::$multisite;
+}
+
+/** @return list<int> */
+function get_sites(array $args = []): array
+{
+    return WpState::$sites;
+}
+
+function switch_to_blog(int $id): bool
+{
+    WpState::$blogStack[] = WpState::$blog;
+    WpState::switchTo($id);
+    return true;
+}
+
+function restore_current_blog(): bool
+{
+    WpState::switchTo(array_pop(WpState::$blogStack) ?? 1);
+    return true;
+}
+
 function get_user_by(string $field, string $value): object|false
 {
     return WpState::$usersByEmail[$value] ?? false;

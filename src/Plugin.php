@@ -160,9 +160,21 @@ final class Plugin
         $plugin->ensureScheduled();
     }
 
-    /** Deactivation clears the schedule only; every job and setting stays. */
-    public static function deactivate(): void
+    /**
+     * Deactivation clears the schedule only; every job and setting stays.
+     * Network deactivation clears it on every site: the hook runs in the
+     * main site's context, and each site keeps its own cron.
+     */
+    public static function deactivate(bool $networkWide = false): void
     {
+        if ($networkWide && function_exists('is_multisite') && is_multisite() && function_exists('get_sites')) {
+            foreach (get_sites(['fields' => 'ids', 'number' => 0]) as $siteId) {
+                switch_to_blog((int) $siteId);
+                wp_clear_scheduled_hook(self::TICK_HOOK);
+                restore_current_blog();
+            }
+            return;
+        }
         wp_clear_scheduled_hook(self::TICK_HOOK);
     }
 

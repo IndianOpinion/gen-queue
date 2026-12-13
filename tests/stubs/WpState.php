@@ -37,6 +37,19 @@ final class WpState
 
     public static bool $isAdmin = false;
 
+    public static bool $multisite = false;
+
+    /** @var list<int> */
+    public static array $sites = [1];
+
+    public static int $blog = 1;
+
+    /** @var list<int> */
+    public static array $blogStack = [];
+
+    /** Cron of the sites not current, by site id. @var array<int, array<string, array{0: int, 1: string}>> */
+    public static array $otherSitesScheduled = [];
+
     public static function reset(): void
     {
         self::$hooks = [];
@@ -49,6 +62,20 @@ final class WpState
         self::$timezone = 'UTC';
         self::$usersByEmail = [];
         self::$isAdmin = false;
+        self::$multisite = false;
+        self::$sites = [1];
+        self::$blog = 1;
+        self::$blogStack = [];
+        self::$otherSitesScheduled = [];
+    }
+
+    /** Make another site current, keeping each site's own cron. */
+    public static function switchTo(int $id): void
+    {
+        self::$otherSitesScheduled[self::$blog] = self::$scheduled;
+        self::$scheduled = self::$otherSitesScheduled[$id] ?? [];
+        unset(self::$otherSitesScheduled[$id]);
+        self::$blog = $id;
     }
 }
 

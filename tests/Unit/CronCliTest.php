@@ -28,6 +28,39 @@ final class CronCliTest extends TestCase
         $this->assertNotFalse(wp_next_scheduled(Plugin::TICK_HOOK));
     }
 
+    public function testNetworkDeactivationClearsTheTickOnEverySite(): void
+    {
+        WpState::$multisite = true;
+        WpState::$sites = [1, 2, 3];
+        foreach (WpState::$sites as $site) {
+            switch_to_blog($site);
+            $this->plugin->ensureScheduled();
+            restore_current_blog();
+        }
+        Plugin::deactivate(true);
+        foreach (WpState::$sites as $site) {
+            switch_to_blog($site);
+            $this->assertFalse(wp_next_scheduled(Plugin::TICK_HOOK), 'site ' . $site);
+            restore_current_blog();
+        }
+        $this->assertSame(1, WpState::$blog);
+    }
+
+    public function testSiteDeactivationOnMultisiteClearsOnlyThatSite(): void
+    {
+        WpState::$multisite = true;
+        WpState::$sites = [1, 2];
+        $this->plugin->ensureScheduled();
+        switch_to_blog(2);
+        $this->plugin->ensureScheduled();
+        restore_current_blog();
+        Plugin::deactivate(false);
+        $this->assertFalse(wp_next_scheduled(Plugin::TICK_HOOK));
+        switch_to_blog(2);
+        $this->assertNotFalse(wp_next_scheduled(Plugin::TICK_HOOK));
+        restore_current_blog();
+    }
+
     public function testTickRunsJobsAndRecordsTheStopReason(): void
     {
         $this->listen('gen_queue_tick_finished');
