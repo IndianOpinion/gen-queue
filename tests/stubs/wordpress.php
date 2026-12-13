@@ -206,6 +206,40 @@ function wp_clear_scheduled_hook(string $hook): int
     return $had;
 }
 
+function wp_create_nonce(string $action = ''): string
+{
+    return WpState::$validNonce;
+}
+
+function wp_get_referer(): string|false
+{
+    return false;
+}
+
+function get_user_meta(int $user, string $key = '', bool $single = false): mixed
+{
+    $value = WpState::$userMeta[$user][$key] ?? null;
+    return $value === null ? ($single ? '' : []) : ($single ? $value : [$value]);
+}
+
+function update_user_meta(int $user, string $key, mixed $value): bool
+{
+    WpState::$userMeta[$user][$key] = $value;
+    return true;
+}
+
+function delete_metadata(string $type, int $objectId, string $key, mixed $value = '', bool $all = false): bool
+{
+    $had = false;
+    foreach (WpState::$userMeta as $user => $meta) {
+        if ($type === 'user' && ($all || $user === $objectId) && array_key_exists($key, $meta)) {
+            unset(WpState::$userMeta[$user][$key]);
+            $had = true;
+        }
+    }
+    return $had;
+}
+
 function get_user_by(string $field, string $value): object|false
 {
     return WpState::$usersByEmail[$value] ?? false;
