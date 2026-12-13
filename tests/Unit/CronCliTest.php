@@ -75,23 +75,45 @@ final class CronCliTest extends TestCase
             $this->store->releaseLock('worker-1', 'x');
         };
         $command = new Command($this->plugin, $io);
-        $summaries = $command->drain(['time' => 60], true);
-        $this->assertSame(['busy', 'empty'], array_map(static fn ($s): string => $s->stopReason, $summaries));
+        $reasons = static function () use ($io): array {
+            return array_column($io->items[count($io->items) - 1]['rows'], 'stop_reason');
+        };
+        $command->run([], ['time' => '60', 'until-empty' => true]);
+        $this->assertSame(['busy', 'empty'], $reasons());
         $this->assertSame([1], $io->slept);
         $this->assertSame('succeeded', $this->row($id)['status']);
 
         // Without --until-empty a busy run returns at once.
         gen_queue_enqueue('demo.task', []);
         $this->store->acquireLock('worker-1', 'x', $until, $this->store->clock);
-        $this->assertSame(['busy'], array_map(static fn ($s): string => $s->stopReason, $command->drain(['time' => 60], false)));
+        $command->run([], ['time' => '60']);
+        $this->assertSame(['busy'], $reasons());
 
         // With nothing due, held slots do not matter: the idle run says empty, not busy.
         $this->store->releaseLock('worker-1', 'x');
         $this->store->releaseLock('worker-2', 'y');
-        $command->drain(['time' => 60], false);
+        $command->run([], ['time' => '60']);
         $this->store->acquireLock('worker-1', 'x', $until, $this->store->clock);
         $this->store->acquireLock('worker-2', 'y', $until, $this->store->clock);
-        $this->assertSame(['empty'], array_map(static fn ($s): string => $s->stopReason, $command->drain(['time' => 60], false)));
+        $command->run([], ['time' => '60']);
+        $this->assertSame(['empty'], $reasons());
+    }
+
+    /**
+     * WP-CLI registers every public, non-static method as a subcommand, so
+     * the public surface must be exactly the documented subcommands.
+     */
+    public function testOnlyDocumentedSubcommandsArePublic(): void
+    {
+        $public = [];
+        foreach ((new \ReflectionClass(Command::class))->getMethods(\ReflectionMethod::IS_PUBLIC) as $method) {
+            if (!$method->isStatic() && !str_starts_with($method->getName(), '__')) {
+                $public[] = $method->getName();
+            }
+        }
+        sort($public);
+        $documented = ['cancel', 'cap', 'enqueue', 'list', 'pause', 'purge', 'resume', 'retry', 'run', 'settings', 'show', 'stats', 'status'];
+        $this->assertSame($documented, $public);
     }
 
     /** Test 60, case 60: exit codes. */

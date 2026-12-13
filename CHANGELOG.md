@@ -13,6 +13,9 @@ Ideas under consideration, not promises:
 
 ### Fixed
 
+- WP-CLI: the internal run loop behind `run` is no longer public, so WP-CLI
+  stops listing it as an undocumented `drain` subcommand that ended in a
+  `TypeError` with a stack trace (#12).
 - README: the Composer install now works while the Packagist listing is
   pending. It adds the GitHub repository as a `vcs` source with
   `"no-api": true`, so no GitHub token is needed, and gives the steps that
