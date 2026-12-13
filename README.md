@@ -191,6 +191,8 @@ The full contract is in [docs/PRD.md](docs/PRD.md), section 5.
 **Why is nothing running?**
 First, check the cap: with no daily cap set, nothing runs, and a cap of 0 runs nothing either. Set one with `wp gen-queue cap <amount>`. Then run `wp gen-queue status`: it shows whether the switch is off (option or `GEN_QUEUE_DISABLED`), whether today's spend has reached the cap, which types are paused, which resource keys are cooling, which groups are on account hold, and which queued types have no handler because their plugin is not active. If none of those apply, check that WP-Cron ticks (the status page warns after 10 minutes without a tick) or run `wp gen-queue run` from system cron.
 
+The admin notices (no cap, switched off, account hold, cron not ticking) each have a Dismiss link. A dismissal is stored per user and holds until the notice's text changes; the status page under Tools always shows every notice.
+
 **Why did a job not use up its attempts when I switched the queue off?**
 A deliberate stop never consumes an attempt. Switch, pause, cap and cooldown skips leave the job as it was.
 

@@ -11,9 +11,21 @@ use IndianOpinion\GenQueue\Plugin;
 /**
  * Admin notices: no cap set, switch off, a group on account hold, or
  * WP-Cron not ticking for 10 minutes.
+ *
+ * Each user can dismiss a notice. It stays hidden for that user until its
+ * text changes (so a new problem always shows), and the plugin's own screen
+ * under Tools always shows every notice.
  */
 final class Notices
 {
+    /** User meta holding the keys of the notices a user dismissed. */
+    public const DISMISSED_META = 'gen_queue_dismissed_notices';
+
+    public const DISMISS_ACTION = 'gen_queue_dismiss_notice';
+
+    /** How many dismissed keys are kept per user (oldest dropped first). */
+    private const DISMISSED_MAX = 50;
+
     public function __construct(private readonly Plugin $plugin)
     {
     }
@@ -21,6 +33,66 @@ final class Notices
     public function hook(): void
     {
         add_action('admin_notices', [$this, 'render']);
+        add_action('admin_post_' . self::DISMISS_ACTION, [$this, 'handleDismiss']);
+    }
+
+    /** admin-post.php entry point for the Dismiss link. */
+    public function handleDismiss(): void
+    {
+        $get = wp_unslash($_GET);
+        $this->dismiss(is_array($get) ? $get : []);
+        $back = wp_get_referer();
+        wp_safe_redirect(is_string($back) && $back !== '' ? $back : admin_url());
+        exit;
+    }
+
+    /** A stable key for one notice; a new text gives a new key. */
+    public static function key(string $message): string
+    {
+        return substr(md5($message), 0, 12);
+    }
+
+    public static function dismissUrl(string $key): string
+    {
+        return add_query_arg([
+            'action' => self::DISMISS_ACTION,
+            'notice' => $key,
+            '_wpnonce' => wp_create_nonce(self::DISMISS_ACTION),
+        ], admin_url('admin-post.php'));
+    }
+
+    /**
+     * Records that the current user dismissed a notice. Needs the capability
+     * and a valid nonce; changes nothing otherwise.
+     *
+     * @param array<string, mixed> $request Unslashed query values.
+     */
+    public function dismiss(array $request): bool
+    {
+        if (!current_user_can(StatusPage::capability())) {
+            return false;
+        }
+        $nonce = isset($request['_wpnonce']) && is_string($request['_wpnonce']) ? $request['_wpnonce'] : '';
+        if (!wp_verify_nonce($nonce, self::DISMISS_ACTION)) {
+            return false;
+        }
+        $key = isset($request['notice']) && is_string($request['notice']) ? $request['notice'] : '';
+        if (preg_match('/^[0-9a-f]{12}$/', $key) !== 1) {
+            return false;
+        }
+        $keys = $this->dismissed();
+        if (!in_array($key, $keys, true)) {
+            $keys[] = $key;
+        }
+        update_user_meta(get_current_user_id(), self::DISMISSED_META, array_slice($keys, -self::DISMISSED_MAX));
+        return true;
+    }
+
+    /** @return list<string> */
+    private function dismissed(): array
+    {
+        $keys = get_user_meta(get_current_user_id(), self::DISMISSED_META, true);
+        return is_array($keys) ? array_values(array_filter($keys, 'is_string')) : [];
     }
 
     /** @return list<string> */
@@ -62,8 +134,15 @@ final class Notices
             Log::warning('Could not build the admin notices: ' . get_class($e) . '.');
             return;
         }
+        $ownScreen = isset($_GET['page']) && $_GET['page'] === StatusPage::SLUG; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+        $dismissed = $ownScreen ? [] : $this->dismissed();
         foreach ($messages as $message) {
-            echo '<div class="notice notice-warning"><p>' . esc_html($message) . '</p></div>';
+            $key = self::key($message);
+            if (in_array($key, $dismissed, true)) {
+                continue;
+            }
+            $link = $ownScreen ? '' : ' <a href="' . esc_url(self::dismissUrl($key)) . '">Dismiss</a>';
+            echo '<div class="notice notice-warning"><p>' . esc_html($message) . $link . '</p></div>';
         }
     }
 }

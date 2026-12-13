@@ -13,6 +13,11 @@ Ideas under consideration, not promises:
 
 ### Fixed
 
+- Admin notices can now be dismissed per user. The Dismiss link (capability
+  and nonce checked) stores the notice in the `gen_queue_dismissed_notices`
+  user meta; the notice comes back when its text changes, the status page
+  always shows every notice, other administrators are unaffected, and
+  uninstall deletes the meta (#14).
 - README: the Composer install now works while the Packagist listing is
   pending. It adds the GitHub repository as a `vcs` source with
   `"no-api": true`, so no GitHub token is needed, and gives the steps that

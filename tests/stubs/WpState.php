@@ -37,6 +37,9 @@ final class WpState
 
     public static bool $isAdmin = false;
 
+    /** @var array<int, array<string, mixed>> */
+    public static array $userMeta = [];
+
     public static function reset(): void
     {
         self::$hooks = [];
@@ -49,6 +52,7 @@ final class WpState
         self::$timezone = 'UTC';
         self::$usersByEmail = [];
         self::$isAdmin = false;
+        self::$userMeta = [];
     }
 }
 
